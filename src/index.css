@@ -154,8 +154,36 @@ body {
   width: min(1520px, calc(100% - 1.2rem));
   margin: 0.6rem auto;
   display: grid;
-  grid-template-columns: 220px 1fr 260px;
+  grid-template-columns: 52px 220px 1fr 260px;
   gap: 0.7rem;
+}
+
+.quickbar {
+  background: #0f1830;
+  border: 1px solid #223257;
+  border-radius: 0.6rem;
+  padding: 0.5rem 0.35rem;
+  display: grid;
+  align-content: start;
+  gap: 0.34rem;
+}
+
+.quick-btn {
+  border: 1px solid #2a3f6b;
+  border-radius: 0.38rem;
+  background: #111d3a;
+  color: #9eb7e5;
+  width: 100%;
+  aspect-ratio: 1;
+  cursor: pointer;
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.quick-btn.aktiv {
+  border-color: transparent;
+  background: linear-gradient(120deg, #2f62d0, #35b7e5);
+  color: #ffffff;
 }
 
 .seite {
@@ -290,6 +318,86 @@ body {
   font-size: 0.8rem;
 }
 
+.meta-toolbar {
+  margin-top: 0.45rem;
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+}
+
+.meta-tabs {
+  display: inline-flex;
+  gap: 0.2rem;
+  background: #0e1831;
+  border: 1px solid #243a63;
+  border-radius: 0.42rem;
+  padding: 0.14rem;
+}
+
+.meta-tab {
+  border: 0;
+  border-radius: 0.28rem;
+  padding: 0.2rem 0.46rem;
+  background: transparent;
+  color: #95addd;
+  font-size: 0.66rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.meta-tab.aktiv {
+  background: linear-gradient(120deg, #2f62d0, #35b7e5);
+  color: #ffffff;
+}
+
+.meta-icons {
+  display: inline-flex;
+  gap: 0.3rem;
+}
+
+.meta-icon-btn {
+  position: relative;
+  border: 1px solid #2a406a;
+  border-radius: 999px;
+  width: 1.7rem;
+  height: 1.7rem;
+  display: grid;
+  place-items: center;
+  font-size: 0.53rem;
+  color: #a6bee8;
+  background: #121f3e;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.meta-icon-btn.ok {
+  border-color: #2f7a61;
+  color: #9ef0cb;
+  background: #15352f;
+}
+
+.meta-icon-btn.warn {
+  border-color: #715625;
+  color: #ffdca0;
+  background: #3c2f14;
+}
+
+.meta-icon-btn em {
+  position: absolute;
+  top: -0.24rem;
+  right: -0.18rem;
+  min-width: 0.74rem;
+  height: 0.74rem;
+  border-radius: 999px;
+  border: 1px solid #5f2a42;
+  background: #852447;
+  color: #ffe3eb;
+  font-size: 0.52rem;
+  font-style: normal;
+  line-height: 0.7rem;
+}
+
 .top-actions {
   display: grid;
   justify-items: end;
@@ -390,10 +498,335 @@ body {
   color: #ffffff;
 }
 
+.analytics-grid {
+  display: grid;
+  grid-template-columns: 1.1fr 1fr;
+  gap: 0.55rem;
+}
+
+.ana-panel {
+  background: #101a33;
+  border: 1px solid #253f6d;
+  border-radius: 0.6rem;
+  padding: 0.58rem;
+  box-shadow: inset 0 0 0 1px rgba(89, 145, 255, 0.08);
+}
+
+.ana-panel.line {
+  grid-column: 1;
+}
+
+.ana-panel.donut {
+  grid-column: 2;
+}
+
+.ana-panel.heatmap {
+  grid-column: 2;
+  grid-row: span 2;
+}
+
+.ana-panel.reasons {
+  grid-column: 1;
+}
+
+.ana-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.4rem;
+  margin-bottom: 0.45rem;
+}
+
+.ana-head h2 {
+  margin: 0;
+  font-size: 0.85rem;
+  color: #edf3ff;
+}
+
+.ana-head span {
+  color: #8ea9db;
+  font-size: 0.68rem;
+}
+
+.line-chart {
+  width: 100%;
+  height: 220px;
+  border: 1px solid #223a66;
+  border-radius: 0.44rem;
+  background:
+    linear-gradient(to right, rgba(64, 106, 186, 0.14) 1px, transparent 1px),
+    linear-gradient(to top, rgba(64, 106, 186, 0.14) 1px, transparent 1px),
+    #0d1730;
+  background-size: 46px 100%, 100% 28px, 100% 100%;
+}
+
+.line-main {
+  fill: none;
+  stroke: #79d7cf;
+  stroke-width: 2.4;
+  filter: drop-shadow(0 0 6px rgba(117, 213, 206, 0.42));
+}
+
+.line-footer {
+  margin-top: 0.36rem;
+  display: flex;
+  justify-content: space-between;
+  gap: 0.45rem;
+  font-size: 0.68rem;
+  color: #9ab2e1;
+}
+
+.donut-wrap {
+  display: grid;
+  grid-template-columns: 220px 1fr;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.donut-chart {
+  width: 100%;
+  max-width: 220px;
+  height: auto;
+}
+
+.donut-base {
+  fill: transparent;
+  stroke: #1d2f53;
+  stroke-width: 22;
+}
+
+.donut-segment {
+  fill: transparent;
+  stroke-width: 22;
+  transform: rotate(-90deg);
+  transform-origin: 110px 110px;
+}
+
+.donut-value {
+  fill: #eef5ff;
+  font-size: 1.35rem;
+  font-weight: 700;
+}
+
+.donut-label {
+  fill: #8faadb;
+  font-size: 0.72rem;
+}
+
+.donut-legend {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 0.3rem;
+}
+
+.donut-legend li {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.72rem;
+  color: #cbdcff;
+}
+
+.dot {
+  width: 0.56rem;
+  height: 0.56rem;
+  border-radius: 50%;
+  box-shadow: 0 0 8px currentColor;
+}
+
+.bar-list,
+.reason-list {
+  display: grid;
+  gap: 0.35rem;
+}
+
+.bar-row,
+.reason-row {
+  display: grid;
+  grid-template-columns: 90px 1fr auto;
+  align-items: center;
+  gap: 0.4rem;
+  border: 1px solid #2a3f6a;
+  border-radius: 0.4rem;
+  background: #111d39;
+  padding: 0.25rem 0.35rem;
+}
+
+.bar-row span,
+.reason-row span {
+  color: #c9dbff;
+  font-size: 0.7rem;
+}
+
+.bar-row strong,
+.reason-row strong {
+  font-size: 0.68rem;
+  color: #edf4ff;
+}
+
+.bar-track,
+.reason-track {
+  width: 100%;
+  height: 0.52rem;
+  border-radius: 999px;
+  overflow: hidden;
+  background: #1a2c4f;
+}
+
+.bar-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #3c7bf2, #5fd6cb);
+}
+
+.reason-fill {
+  height: 100%;
+}
+
+.reason-fill.ok {
+  background: linear-gradient(90deg, #2f8f63, #5ac894);
+}
+
+.reason-fill.warnung {
+  background: linear-gradient(90deg, #ba8a2b, #f0c15d);
+}
+
+.reason-fill.kritisch {
+  background: linear-gradient(90deg, #b53d5e, #f77494);
+}
+
+.heatmap-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 0.22rem;
+}
+
+.heat-cell {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: 0.2rem;
+  border: 1px solid rgba(82, 123, 198, 0.22);
+}
+
+.heat-cell.high {
+  background: linear-gradient(135deg, #3ea574, #79deab);
+}
+
+.heat-cell.mid {
+  background: linear-gradient(135deg, #3766bb, #6b9fff);
+}
+
+.heat-cell.low {
+  background: linear-gradient(135deg, #7d3554, #bd587d);
+}
+
 .top-karten {
   display: grid;
   grid-template-columns: repeat(4, minmax(120px, 1fr));
   gap: 0.55rem;
+}
+
+.grafik-board {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.55rem;
+}
+
+.grafik-karte {
+  background: #101a33;
+  border: 1px solid #25406f;
+  border-radius: 0.6rem;
+  padding: 0.58rem;
+  box-shadow: inset 0 0 0 1px rgba(72, 138, 255, 0.08);
+}
+
+.grafik-kopf {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.45rem;
+  margin-bottom: 0.45rem;
+}
+
+.grafik-kopf h2 {
+  margin: 0;
+  font-size: 0.86rem;
+  color: #edf3ff;
+}
+
+.grafik-kopf span {
+  font-size: 0.68rem;
+  color: #88a6dc;
+}
+
+.grafik-liste {
+  display: grid;
+  gap: 0.35rem;
+}
+
+.trend-row {
+  display: grid;
+  grid-template-columns: minmax(70px, 1fr) 220px auto;
+  align-items: center;
+  gap: 0.4rem;
+  border: 1px solid #2a3f6b;
+  border-radius: 0.45rem;
+  background: #111d39;
+  padding: 0.3rem 0.35rem;
+}
+
+.trend-meta strong {
+  display: block;
+  font-size: 0.72rem;
+  color: #e8f0ff;
+}
+
+.trend-meta span {
+  font-size: 0.66rem;
+  color: #8facde;
+}
+
+.trend-svg {
+  width: 100%;
+  height: 40px;
+  background:
+    linear-gradient(to right, rgba(62, 111, 201, 0.16) 1px, transparent 1px),
+    linear-gradient(to top, rgba(62, 111, 201, 0.15) 1px, transparent 1px),
+    #0d1730;
+  background-size: 36px 100%, 100% 14px, 100% 100%;
+  border: 1px solid #223a66;
+  border-radius: 0.28rem;
+}
+
+.trend-line {
+  fill: none;
+  stroke-width: 2.4;
+  filter: drop-shadow(0 0 4px rgba(95, 178, 255, 0.35));
+}
+
+.trend-line.cyan {
+  stroke: #45ddff;
+}
+
+.trend-line.blue {
+  stroke: #5f98ff;
+}
+
+.trend-delta {
+  justify-self: end;
+  font-size: 0.68rem;
+  font-style: normal;
+  font-weight: 700;
+}
+
+.trend-delta.up {
+  color: #9cf4ca;
+}
+
+.trend-delta.down {
+  color: #ffb3c8;
 }
 
 .mini-karte {
@@ -770,6 +1203,7 @@ body {
     grid-template-columns: 1fr;
   }
 
+  .quickbar,
   .seite.links,
   .seite.rechts {
     display: none;
@@ -778,8 +1212,19 @@ body {
 
 @media (max-width: 860px) {
   .kpi-zeile,
-  .top-karten,
-  .bereiche {
+  .analytics-grid {
     grid-template-columns: 1fr 1fr;
+  }
+
+  .ana-panel.line,
+  .ana-panel.donut,
+  .ana-panel.heatmap,
+  .ana-panel.reasons {
+    grid-column: auto;
+    grid-row: auto;
+  }
+
+  .donut-wrap {
+    grid-template-columns: 1fr;
   }
 }

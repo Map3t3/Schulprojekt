@@ -35,6 +35,7 @@ const DEMO_KONTEXT = {
 const ZEITFILTER = ['Heute', 'Letzte 24 Stunden', 'Letzte 7 Tage', 'Letzter Monat']
 const USER_STORAGE_KEY = 'oz-dashboard-users'
 const DEFAULT_ADMIN: UserAccount = { username: 'admin', password: 'admin4' }
+const MAX_HISTORY_POINTS = 20
 
 const INITIAL_SENSORS: Sensor[] = [
   { id: 'temperature', hwId: 'DHT22-CL-01', zone: 'Rackreihe A', name: 'Temperatur', unit: '°C', value: 22.4, core: true, status: 'ok', description: 'Raumtemperatur im Hauptbereich', min: 18, max: 30 },
@@ -43,7 +44,6 @@ const INITIAL_SENSORS: Sensor[] = [
   { id: 'battery', hwId: 'UPS-HAT-01', zone: 'USV', name: 'Batterie', unit: '%', value: 83, core: true, status: 'ok', description: 'Batteriestand der Sensoreinheit', min: 20, max: 100 },
   { id: 'signal', hwId: 'ESP32-BRIDGE-01', zone: 'Gateway', name: 'Signalstaerke', unit: 'dBm', value: -62, core: true, status: 'ok', description: 'Funkverbindung der Sensoreinheit', min: -80, max: -40 },
   { id: 'smoke_density', hwId: 'MQ-2-01', zone: 'Rackreihe B', name: 'Rauchsensor', unit: '%', value: 0, core: true, status: 'ok', description: 'Rauchwert am Sensorpunkt', min: 0, max: 8 },
-  { id: 'water_leak', hwId: 'WL-PAD-01', zone: 'Boden Nord', name: 'Leckagesensor', unit: '%', value: 0, core: true, status: 'ok', description: 'Leckage erkannt am Sensorpunkt', min: 0, max: 5 },
   { id: 'door_access', hwId: 'REED-DOOR-01', zone: 'Haupteingang', name: 'Zutrittsaktivitaet', unit: 'events/h', value: 1, core: false, status: 'ok', description: 'Reed-Kontakt Oeffnungen pro Stunde', min: 0, max: 6 },
   { id: 'power_draw', hwId: 'PZEM-004T-01', zone: 'Verteiler', name: 'Stromaufnahme', unit: 'W', value: 520, core: true, status: 'ok', description: 'Aktuelle Leistungsaufnahme', min: 220, max: 900 },
   { id: 'ups_runtime', hwId: 'UPS-HAT-01', zone: 'USV', name: 'USV Restlaufzeit', unit: 'min', value: 76, core: true, status: 'ok', description: 'Autonomie bei Stromausfall', min: 20, max: 140 },
@@ -62,8 +62,6 @@ function isNachtmodus() {
 function deriveSensorStatus(sensor: Sensor, value: number): SensorStatus {
   const nacht = isNachtmodus()
   switch (sensor.id) {
-    case 'water_leak':
-      return value > 0 ? 'error' : 'ok'
     case 'smoke_density':
       if (value >= 3) return 'error'
       if (value >= 1) return 'warn'
@@ -121,8 +119,6 @@ function deriveSensorStatus(sensor: Sensor, value: number): SensorStatus {
 
 function simulateSensorValue(sensor: Sensor) {
   switch (sensor.id) {
-    case 'water_leak':
-      return Math.random() < 0.015 ? Number((Math.random() * 4 + 0.8).toFixed(1)) : 0
     case 'smoke_density':
       return Math.random() < 0.02 ? Number((Math.random() * 3 + 0.4).toFixed(1)) : Number((Math.random() * 0.5).toFixed(1))
     case 'door_access':
@@ -160,6 +156,28 @@ function formatValue(sensor: Sensor) {
   return sensor.value.toFixed(1)
 }
 
+function buildLineChartPath(values: number[], width = 640, height = 220, padding = 14) {
+  if (values.length === 0) return ''
+  if (values.length === 1) {
+    const y = height / 2
+    return `M ${padding} ${y} L ${width - padding} ${y}`
+  }
+
+  const min = Math.min(...values)
+  const max = Math.max(...values)
+  const range = Math.max(max - min, 1)
+  const drawableWidth = width - padding * 2
+  const drawableHeight = height - padding * 2
+
+  return values
+    .map((value, index) => {
+      const x = padding + (index / (values.length - 1)) * drawableWidth
+      const y = height - padding - ((value - min) / range) * drawableHeight
+      return `${index === 0 ? 'M' : 'L'} ${x.toFixed(2)} ${y.toFixed(2)}`
+    })
+    .join(' ')
+}
+
 function statusLabel(status: SensorStatus) {
   if (status === 'ok') return 'OK'
   if (status === 'warn') return 'Warnung'
@@ -181,8 +199,6 @@ function sensorPrioritaet(sensor: Sensor) {
 
 function kiMassnahmeFuerSensor(sensorId: string) {
   switch (sensorId) {
-    case 'water_leak':
-      return 'Sensor-Pruefpunkt visuell kontrollieren und Steckverbindungen gegen Feuchte sichern.'
     case 'smoke_density':
       return 'Rauchquelle und Luftstrom im Rackbereich direkt kontrollieren.'
     case 'ups_runtime':
@@ -258,6 +274,9 @@ function App() {
   const [zeitfilter, setZeitfilter] = useState<string>(ZEITFILTER[0])
   const [erledigteSchritte, setErledigteSchritte] = useState<number[]>([])
   const [quittierteSensoren, setQuittierteSensoren] = useState<string[]>([])
+  const [verlauf, setVerlauf] = useState<Record<string, number[]>>(() =>
+    Object.fromEntries(INITIAL_SENSORS.map((sensor) => [sensor.id, [sensor.value]])),
+  )
 
   useEffect(() => {
     try {
@@ -285,7 +304,18 @@ function App() {
 
   useEffect(() => {
     const timer = window.setInterval(() => {
-      setSensors((current) => createUpdatedSensors(current))
+      setSensors((current) => {
+        const next = createUpdatedSensors(current)
+        setVerlauf((vorher) => {
+          const updated = { ...vorher }
+          next.forEach((sensor) => {
+            const serie = [...(vorher[sensor.id] ?? []), sensor.value]
+            updated[sensor.id] = serie.slice(-MAX_HISTORY_POINTS)
+          })
+          return updated
+        })
+        return next
+      })
       setLastSync(new Date().toLocaleTimeString('de-DE'))
     }, 4000)
     return () => window.clearInterval(timer)
@@ -300,17 +330,56 @@ function App() {
 
   const byId = (id: string) => sensors.find((sensor) => sensor.id === id)
   const klima = [byId('temperature'), byId('humidity'), byId('co2')].filter(Boolean) as Sensor[]
-  const sicherheit = [byId('smoke_density'), byId('water_leak'), byId('motion_events'), byId('door_access')].filter(Boolean) as Sensor[]
+  const sicherheit = [byId('smoke_density'), byId('motion_events'), byId('door_access')].filter(Boolean) as Sensor[]
   const betrieb = [byId('power_draw'), byId('ups_runtime'), byId('battery'), byId('signal')].filter(Boolean) as Sensor[]
+  const aktuelleTemperatur = byId('temperature')
+  const temperaturVerlauf = verlauf.temperature ?? (aktuelleTemperatur ? [aktuelleTemperatur.value] : [])
+  const hauptTrend = temperaturVerlauf.slice(-18)
+  const hauptTrendPfad = buildLineChartPath(hauptTrend, 640, 220, 14)
+  const hauptTrendMin = hauptTrend.length > 0 ? Math.min(...hauptTrend) : 0
+  const hauptTrendMax = hauptTrend.length > 0 ? Math.max(...hauptTrend) : 0
 
-  const meldungen = useMemo(
-    () =>
-      [
-        ...kritisch.map((sensor) => ({ id: sensor.id, stufe: 'Kritisch', text: `${sensor.name}: sofort pruefen` })),
-        ...warnungen.map((sensor) => ({ id: sensor.id, stufe: 'Warnung', text: `${sensor.name}: Grenzwert erreicht` })),
-      ].slice(0, 6),
-    [kritisch, warnungen],
-  )
+  const verteilungsDaten = [...sichtbareSensoren]
+    .sort((a, b) => sensorPrioritaet(b) - sensorPrioritaet(a))
+    .slice(0, 6)
+    .map((sensor, index) => ({
+      id: sensor.id,
+      name: sensor.name,
+      value: Math.max(6, Math.round(sensorPrioritaet(sensor) * 6)),
+      color: ['#82d9d1', '#7cc2ff', '#9ce66a', '#6cd5ff', '#a4f0e7', '#5f8ef6'][index % 6],
+    }))
+  const verteilungGesamt = verteilungsDaten.reduce((sum, item) => sum + item.value, 0)
+
+  const belastungNachBereich = [
+    { label: 'Klima', wert: klima.reduce((sum, sensor) => sum + sensorPrioritaet(sensor), 0) },
+    { label: 'Sicherheit', wert: sicherheit.reduce((sum, sensor) => sum + sensorPrioritaet(sensor), 0) },
+    { label: 'Betrieb', wert: betrieb.reduce((sum, sensor) => sum + sensorPrioritaet(sensor), 0) },
+    { label: 'Warnungen', wert: warnungen.length * 10 + kritisch.length * 16 + 4 },
+  ]
+  const maxBereich = Math.max(...belastungNachBereich.map((item) => item.wert), 1)
+
+  const ursachenAnalyse = [...sichtbareSensoren]
+    .sort((a, b) => sensorPrioritaet(b) - sensorPrioritaet(a))
+    .slice(0, 5)
+    .map((sensor) => ({
+      label: sensor.name,
+      wert: Math.max(8, Math.round(sensorPrioritaet(sensor) * 7)),
+      status: sensor.status,
+    }))
+  const maxUrsache = Math.max(...ursachenAnalyse.map((item) => item.wert), 1)
+
+  const heatmapWerte = Array.from({ length: 35 }, (_, index) => {
+    const temp = temperaturVerlauf[temperaturVerlauf.length - 1 - (index % Math.max(temperaturVerlauf.length, 1))]
+      ?? aktuelleTemperatur?.value
+      ?? 22
+    const smokeHistory = verlauf.smoke_density ?? [0]
+    const smoke = smokeHistory[smokeHistory.length - 1 - (index % Math.max(smokeHistory.length, 1))] ?? 0
+    const motionHistory = verlauf.motion_events ?? [0]
+    const motion = motionHistory[motionHistory.length - 1 - (index % Math.max(motionHistory.length, 1))] ?? 0
+
+    const score = Math.round(100 - Math.abs(temp - 22) * 9 - smoke * 16 - motion * 5)
+    return Math.max(5, Math.min(100, score))
+  }).reverse()
 
   const kiAnalyse = useMemo(() => {
     const priorisiert = [...sichtbareSensoren].sort((a, b) => sensorPrioritaet(b) - sensorPrioritaet(a)).slice(0, 4)
@@ -362,7 +431,6 @@ function App() {
     setErledigteSchritte([])
   }
 
-  const topKarten = sichtbareSensoren.slice(0, 4)
   const risikenRechts = [...sichtbareSensoren].sort((a, b) => sensorPrioritaet(b) - sensorPrioritaet(a)).slice(0, 6)
 
   function loginAbsenden(event: FormEvent<HTMLFormElement>) {
@@ -488,6 +556,14 @@ function App() {
 
   return (
     <main className="cockpit">
+      <aside className="quickbar" aria-label="Schnellnavigation">
+        <button type="button" className="quick-btn aktiv" title="Uebersicht">▦</button>
+        <button type="button" className="quick-btn" title="Benachrichtigungen">◉</button>
+        <button type="button" className="quick-btn" title="Nutzer">◌</button>
+        <button type="button" className="quick-btn" title="KI">✦</button>
+        <button type="button" className="quick-btn" title="Einstellungen">⚙</button>
+      </aside>
+
       <aside className="seite links">
         <div className="brand">
           <img src={logoOz} alt="Projektlogo" className="brand-logo" />
@@ -523,6 +599,22 @@ function App() {
               Echtzeitueberwachung mit KI-Unterstuetzung fuer {DEMO_KONTEXT.raum}
               {' '}({DEMO_KONTEXT.team}).
             </p>
+            <div className="meta-toolbar">
+              <div className="meta-tabs">
+                <button type="button" className="meta-tab aktiv">Global</button>
+                <button type="button" className="meta-tab">Europa</button>
+                <button type="button" className="meta-tab">Asien</button>
+              </div>
+              <div className="meta-icons" aria-label="Systemstatus">
+                <button type="button" className="meta-icon-btn ok" title="System online">DB</button>
+                <button type="button" className="meta-icon-btn" title="KI aktiv">AI</button>
+                <button type="button" className="meta-icon-btn warn" title="Alarmcenter">
+                  AL
+                  {(warnungen.length + kritisch.length) > 0 && <em>{warnungen.length + kritisch.length}</em>}
+                </button>
+                <button type="button" className="meta-icon-btn" title="Benachrichtigungen">NT</button>
+              </div>
+            </div>
           </div>
           <div className="top-actions">
             <div className="ebenen">
@@ -574,16 +666,123 @@ function App() {
           </article>
         </section>
 
-        <section className="top-karten">
-          {topKarten.map((sensor) => (
-            <article key={sensor.id} className="mini-karte">
-              <p>{sensor.name}</p>
-              <strong>
-                {formatValue(sensor)} {sensor.unit}
-              </strong>
-              <em className={`badge ${statusClass(sensor.status)}`}>{statusLabel(sensor.status)}</em>
-            </article>
-          ))}
+        <section className="analytics-grid">
+          <article className="ana-panel line">
+            <div className="ana-head">
+              <h2>Echtzeit-Temperaturverlauf</h2>
+              <span>letzte {hauptTrend.length * 4} Sekunden</span>
+            </div>
+            <svg viewBox="0 0 640 220" className="line-chart" aria-hidden="true">
+              <path d={hauptTrendPfad} className="line-main" />
+            </svg>
+            <div className="line-footer">
+              <span>Min: {hauptTrendMin.toFixed(1)} °C</span>
+              <span>Aktuell: {aktuelleTemperatur ? `${formatValue(aktuelleTemperatur)} °C` : '-'}</span>
+              <span>Max: {hauptTrendMax.toFixed(1)} °C</span>
+            </div>
+          </article>
+
+          <article className="ana-panel donut">
+            <div className="ana-head">
+              <h2>Risikoverteilung Sensoren</h2>
+              <span>Top 6</span>
+            </div>
+            <div className="donut-wrap">
+              <svg viewBox="0 0 220 220" className="donut-chart" aria-hidden="true">
+                <circle cx="110" cy="110" r="72" className="donut-base" />
+                {(() => {
+                  let offset = 0
+                  const circumference = 2 * Math.PI * 72
+                  return verteilungsDaten.map((item) => {
+                    const fraction = item.value / Math.max(verteilungGesamt, 1)
+                    const dash = circumference * fraction
+                    const circle = (
+                      <circle
+                        key={item.id}
+                        cx="110"
+                        cy="110"
+                        r="72"
+                        className="donut-segment"
+                        style={{
+                          stroke: item.color,
+                          strokeDasharray: `${dash} ${circumference - dash}`,
+                          strokeDashoffset: `${-offset}`,
+                        }}
+                      />
+                    )
+                    offset += dash
+                    return circle
+                  })
+                })()}
+                <text x="110" y="104" textAnchor="middle" className="donut-value">
+                  {kiAnalyse.score}%
+                </text>
+                <text x="110" y="126" textAnchor="middle" className="donut-label">
+                  Stabilitaet
+                </text>
+              </svg>
+              <ul className="donut-legend">
+                {verteilungsDaten.map((item) => (
+                  <li key={`${item.id}-legend`}>
+                    <span className="dot" style={{ backgroundColor: item.color }} />
+                    <span>{item.name}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </article>
+
+          <article className="ana-panel bars">
+            <div className="ana-head">
+              <h2>Belastung nach Bereich</h2>
+              <span>KI-Prioritaet</span>
+            </div>
+            <div className="bar-list">
+              {belastungNachBereich.map((item) => (
+                <div key={item.label} className="bar-row">
+                  <span>{item.label}</span>
+                  <div className="bar-track">
+                    <div className="bar-fill" style={{ width: `${(item.wert / maxBereich) * 100}%` }} />
+                  </div>
+                  <strong>{Math.round(item.wert)}</strong>
+                </div>
+              ))}
+            </div>
+          </article>
+
+          <article className="ana-panel heatmap">
+            <div className="ana-head">
+              <h2>Monitoring-Heatmap</h2>
+              <span>5 Wochen Verlauf</span>
+            </div>
+            <div className="heatmap-grid">
+              {heatmapWerte.map((wert, index) => (
+                <span
+                  key={`hm-${index}`}
+                  className={wert > 75 ? 'heat-cell high' : wert > 45 ? 'heat-cell mid' : 'heat-cell low'}
+                  title={`Stabilitaet: ${wert}%`}
+                />
+              ))}
+            </div>
+          </article>
+
+          <article className="ana-panel reasons">
+            <div className="ana-head">
+              <h2>Top Ursachen</h2>
+              <span>Aktive Treiber</span>
+            </div>
+            <div className="reason-list">
+              {ursachenAnalyse.map((item) => (
+                <div key={item.label} className="reason-row">
+                  <span>{item.label}</span>
+                  <div className="reason-track">
+                    <div className={`reason-fill ${statusClass(item.status)}`} style={{ width: `${(item.wert / maxUrsache) * 100}%` }} />
+                  </div>
+                  <strong>{item.wert}</strong>
+                </div>
+              ))}
+            </div>
+          </article>
         </section>
 
         <section className="ki-board">
@@ -620,81 +819,6 @@ function App() {
             >
               Massnahmen abgeschlossen - naechste KI-Empfehlung
             </button>
-          </article>
-        </section>
-
-        <section className="bereiche">
-          <article className="karte">
-            <h2>Klima</h2>
-            <div className="liste">
-              {klima.map((sensor) => (
-                <div key={sensor.id} className="reihe">
-                  <div>
-                    <strong>{sensor.name}</strong>
-                    <p>{sensor.description}</p>
-                    <p>ID: {sensor.hwId} - {sensor.zone}</p>
-                  </div>
-                  <div className="wert">
-                    <span>{formatValue(sensor)} {sensor.unit}</span>
-                    <em className={`badge ${statusClass(sensor.status)}`}>{statusLabel(sensor.status)}</em>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </article>
-
-          <article className="karte">
-            <h2>Sicherheit</h2>
-            <div className="liste">
-              {sicherheit.map((sensor) => (
-                <div key={sensor.id} className="reihe">
-                  <div>
-                    <strong>{sensor.name}</strong>
-                    <p>{sensor.description}</p>
-                    <p>ID: {sensor.hwId} - {sensor.zone}</p>
-                  </div>
-                  <div className="wert">
-                    <span>{formatValue(sensor)} {sensor.unit}</span>
-                    <em className={`badge ${statusClass(sensor.status)}`}>{statusLabel(sensor.status)}</em>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </article>
-
-          <article className="karte">
-            <h2>Energie & Betrieb</h2>
-            <div className="liste">
-              {betrieb.map((sensor) => (
-                <div key={sensor.id} className="reihe">
-                  <div>
-                    <strong>{sensor.name}</strong>
-                    <p>{sensor.description}</p>
-                    <p>ID: {sensor.hwId} - {sensor.zone}</p>
-                  </div>
-                  <div className="wert">
-                    <span>{formatValue(sensor)} {sensor.unit}</span>
-                    <em className={`badge ${statusClass(sensor.status)}`}>{statusLabel(sensor.status)}</em>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </article>
-
-          <article className="karte">
-            <h2>Aktive Meldungen</h2>
-            {meldungen.length === 0 ? (
-              <p className="leer">Keine aktiven Meldungen.</p>
-            ) : (
-              <ul className="meldungen">
-                {meldungen.map((m) => (
-                  <li key={m.id}>
-                    <span className={`badge ${m.stufe === 'Kritisch' ? 'kritisch' : 'warnung'}`}>{m.stufe}</span>
-                    <span>{m.text}</span>
-                  </li>
-                ))}
-              </ul>
-            )}
           </article>
         </section>
 

@@ -24,6 +24,7 @@ Ziel ist die Entwicklung eines webbasierten Dashboards, das:
 - Login-Funktion mit lokalen Benutzerkonten
 - Dashboard in deutscher Sprache
 - Anzeige zentraler Sensorwerte (Klima, Sicherheit, Betrieb)
+- Analytics-Ansicht mit Diagrammen (Linien-, Donut-, Balken- und Heatmap-Darstellung)
 - Warn-/Kritisch-Logik mit Nachtregel
 - KI-Handlungsplan mit priorisierten Schritten
 - Abarbeitung von Massnahmen (Offen/Erledigt) und Folgeschritt-Logik
@@ -56,7 +57,6 @@ Ziel ist die Entwicklung eines webbasierten Dashboards, das:
 - Luftfeuchte
 - CO2
 - Rauchsensor
-- Leckagesensor (Erkennung am Sensorpunkt, keine Ortung)
 - Zutrittsaktivitaet (Reed-Kontakt)
 - Bewegungserkennung (PIR)
 - Stromaufnahme
@@ -78,6 +78,7 @@ Ziel ist die Entwicklung eines webbasierten Dashboards, das:
 
 ## 7. Nicht-funktionale Anforderungen
 - Uebersichtliches, modernes UI mit guter Lesbarkeit
+- Strukturierter Leitstand-Aufbau mit schmaler Schnellnavigation, linker Hauptnavigation, zentralem Analytics-Bereich und rechter Kontextspalte
 - Reaktionsfaehig fuer Standardbildschirme und kleinere Aufloesungen
 - Wartbare Codebasis (TypeScript, Komponentenlogik in React)
 - Buildbarkeit fuer produktionsnahe Bereitstellung
@@ -85,12 +86,12 @@ Ziel ist die Entwicklung eines webbasierten Dashboards, das:
 ## 8. Technische Umsetzung
 - **Frontend:** React 19 + TypeScript
 - **Build/Dev:** Vite
-- **Styling:** eigenes CSS (Dark-Cockpit-Layout)
+- **Styling:** eigenes CSS (Dark-Cockpit-/Analytics-Layout mit Panel-Grid und Toolbar-Komponenten)
 - **Persistenz:** Browser `localStorage` (Benutzerdaten)
 
 ### 8.1 Projektstruktur (vereinfacht)
-- `src/App.tsx` - Hauptlogik (Views, Sensor-Logik, KI-Plan, Benutzeranlage)
-- `src/index.css` - Dashboard-Layout und Design
+- `src/App.tsx` - Hauptlogik (Views, Sensor-Logik, KI-Plan, Benutzeranlage, Analytics-Widgets)
+- `src/index.css` - Dashboard-Layout (Quickbar, Sidebar, Toolbar, Diagramm-Panels)
 - `src/assets/logo-oz.webp` - optimiertes Projektlogo
 - `start-dashboard.bat` - Standardstart
 - `start-dashboard-auto.bat` - Autostart mit Neustartschleife
@@ -108,6 +109,8 @@ Ziel ist die Entwicklung eines webbasierten Dashboards, das:
   - Login/Logout
   - Benutzeranlage in Einstellungen
   - Sensorstatuswechsel
+  - Analytics-Darstellungen (Line, Donut, Balken, Heatmap) bei Live-Updates
+  - Navigations- und Toolbar-Elementen im Leitstand
   - KI-Schrittlogik (Offen/Erledigt -> naechste Empfehlung)
 
 ### 10.2 Abnahmekriterien
@@ -125,7 +128,7 @@ Ziel ist die Entwicklung eines webbasierten Dashboards, das:
 
 ## 12. Projektergebnis
 Das Projektziel wurde erreicht:
-- Ein vollstaendiges, deutschsprachiges Monitoring-Dashboard mit KI-Fokus wurde umgesetzt.
+- Ein vollstaendiges, deutschsprachiges Monitoring-Dashboard mit KI-Fokus und analytics-orientiertem Leitstand-Layout wurde umgesetzt.
 - Der Aufbau ist auf serverraumrelevante Sensorik ausgerichtet.
 - Die Anwendung ist demonstrierbar, erweiterbar und IHK-gerecht dokumentierbar.
 
